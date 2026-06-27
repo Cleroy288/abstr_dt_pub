@@ -1,0 +1,100 @@
+btree_map spec
+
+What is this container:
+btree_map is basically a map, so it stores key/value pairs and keeps them sorted by key.
+The difference is the internal structure.
+
+A normal map is usually a red black tree, so one node = one value.
+Here one node can store several sorted values. The idea is simple:
+less pointer chasing, more values close together in memory, better cache usage.
+
+Original inspiration:
+The idea is inspired by Abseil btree_map.
+Abseil uses B-tree nodes that keep several values in the same node, instead of having
+one allocation per value like a classic tree.
+
+Small note:
+Alexander Stepanov, the creator of the STL, said that if he had to design map again
+today, he would probably do it differently because processors and cache behaviour
+changed a lot. This container follows that idea a bit.
+
+Template:
+ft::btree_map<Key, T, Compare, Alloc>
+
+Public types:
+- key_type: the type of the key.
+- mapped_type: the type of the value linked to the key.
+- value_type: ft::pair<const key_type, mapped_type>.
+- key_compare: compares two keys.
+- value_compare: compares two value_type objects, but only using their keys.
+- allocator_type: allocator used for the stored values.
+- reference: value_type&.
+- const_reference: const value_type&.
+- pointer: value_type*.
+- const_pointer: const value_type*.
+- iterator: iterator over the values, from the smallest key to the biggest key.
+- const_iterator: same thing, but read-only.
+- reverse_iterator: iterator in reverse order, from biggest key to smallest key.
+- const_reverse_iterator: same thing, but read-only.
+- difference_type: signed type used for iterator distances.
+- size_type: unsigned type used for sizes, indexes and counts.
+
+How the storage works:
+The tree is made of nodes.
+Each node stores several sorted values.
+
+There are two node types:
+- leaf node: stores values, but no children.
+- internal node: stores values and children.
+
+Example:
+              [20][50]
+             /   |    \
+       [1][8] [30][40] [70][90]
+
+[20][50] is an internal node.
+[1][8], [30][40], [70][90] are leaves.
+
+The values inside one node are sorted.
+The children between values are also ordered:
+- left child has keys smaller than 20.
+- middle child has keys between 20 and 50.
+- right child has keys bigger than 50.
+
+Node size:
+The node width is calculated from value_type size.
+The target is around 256 bytes of values per node, with a minimum of 4 values.
+Small value_type means wider nodes.
+Large value_type means narrower nodes.
+
+Complexities:
+- find: O(log n * node_width), so basically O(log n) because node_width is fixed.
+- count: O(log n * node_width).
+- lower_bound / upper_bound: O(log n * node_width).
+- operator[]: O(log n * node_width).
+- insert: O(log n * node_width), plus moving values inside a node.
+- begin / rbegin: O(log n).
+- ++ / -- iterator: amortized O(1), worst case O(log n) if it needs to climb parents.
+- erase: O(n log n) in this version, because I rebuild the tree.
+- clear: O(n).
+- swap: O(1).
+
+Invalidation:
+This container is not stable like std::map.
+Because values can move inside nodes, insert and erase may invalidate iterators,
+references and pointers.
+
+- insert: may invalidate all iterators, references and pointers.
+- erase: invalidates all iterators, references and pointers.
+- clear: invalidates all iterators, references and pointers.
+- swap: elements stay alive, but iterators should be considered attached to the other container.
+
+Exceptions:
+- allocator allocation can throw.
+- value copy construction can throw.
+- at() throws ft::out_of_range if the key is not found.
+
+Important difference with std::map:
+std::map gives strong iterator/reference stability because each value is in its own node.
+btree_map trades that stability for cache locality.
+So this is not meant to be a drop-in replacement in every case.
